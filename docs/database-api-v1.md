@@ -105,6 +105,8 @@ CREATE TABLE audit_logs (
 
 ## 3. HTTP 接口
 
+详见 [OpenAPI 3.0.3 规范](openapi.yaml) 和 [GoLand 请求示例](api.http)。管理员和课程列表直接返回 JSON 数组，证书列表使用分页对象。
+
 统一前缀 `/api/v1`。除演示身份列表外，均要求 `X-Actor: alice@east.test` 或 `X-Actor: bob@west.test`。中间件查询 admins 和 tenants，得到管理员 ID、租户 ID 和时区。前端不能指定 tenant_id。所有业务查询和更新都按当前租户过滤，包括关联查询、计数、详情及导出。
 
 | 方法 | 路径 | 成功结果 |
@@ -170,11 +172,12 @@ Content-Type: application/json
 ```json
 {
   "course_id": 101,
-  "summary": {"issued": 1, "skipped": 2, "failed": 0},
+  "summary": {"issued": 1, "skipped": 3, "failed": 0},
   "results": [
-    {"learner_id": 11, "outcome": "issued", "certificate_id": 502, "serial_number": "E-000502"},
+    {"learner_id": 11, "outcome": "issued", "certificate_id": 604, "serial_number": "E-000604"},
     {"learner_id": 12, "outcome": "skipped", "reason": "INCOMPLETE"},
-    {"learner_id": 13, "outcome": "skipped", "reason": "ALREADY_CERTIFIED"}
+    {"learner_id": 13, "outcome": "skipped", "reason": "ALREADY_CERTIFIED"},
+    {"learner_id": 14, "outcome": "skipped", "reason": "PREVIOUSLY_REVOKED"}
   ]
 }
 ```

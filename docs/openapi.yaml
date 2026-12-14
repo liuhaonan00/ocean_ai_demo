@@ -1,0 +1,425 @@
+openapi: 3.0.3
+info:
+  title: Ocean 证书管理 API
+  version: 1.0.0
+  description: |
+    本地演示接口设计。除管理员列表外，服务端根据 X-Actor 确定租户和时区。
+    调用方不能指定 tenant_id。X-Actor 仅用于切换演示身份。
+    JSON 时间均为 UTC，页面使用响应中的 IANA 时区显示当地时间。
+servers:
+  - url: /api/v1
+    description: 与前端同源
+tags:
+  - name: 演示
+  - name: 课程
+  - name: 证书
+paths:
+  /actors:
+    get:
+      tags: [演示]
+      operationId: listActors
+      summary: 获取可切换的演示管理员
+      responses:
+        '200':
+          description: 按租户代码升序返回管理员
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Actor' }
+              example:
+                - { email: alice@east.test, tenant_code: East, timezone: Australia/Sydney }
+                - { email: bob@west.test, tenant_code: West, timezone: Australia/Perth }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /courses:
+    get:
+      tags: [课程]
+      operationId: listCourses
+      summary: 查询本租户课程及可发证人数
+      description: 完课人数包括已有证书的学员。可发证人数仅包含已完课且从未获证的学员。提交时重新判断。
+      parameters:
+        - $ref: '#/components/parameters/Actor'
+      responses:
+        '200':
+          description: 按课程 ID 升序返回，示例为 East 初始数据
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Course' }
+              example:
+                - { id: 101, title: Safety 101, completed_count: 3, eligible_count: 1 }
+                - { id: 102, title: Data Privacy, completed_count: 2, eligible_count: 1 }
+        '401': { $ref: '#/components/responses/InvalidActor' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /certificates:
+    get:
+      tags: [证书]
+      operationId: listCertificates
+      summary: 搜索、排序和分页查询本租户证书
+      description: 包含已撤销记录。先过滤并排序，再分页。超出末页时 items 为空，total 保持匹配总数。
+      parameters:
+        - $ref: '#/components/parameters/Actor'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Order'
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: page_size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: 示例为 Alice 搜索 Alex 的结果
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CertificatePage' }
+              example:
+                timezone: Australia/Sydney
+                page: 1
+                page_size: 20
+                total: 1
+                items:
+                  - id: 501
+                    serial_number: E-000501
+                    learner_name: Alex Lee
+                    course_title: Safety 101
+                    issued_at: '2026-01-10T13:30:00Z'
+                    status: ACTIVE
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/InvalidActor' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /certificates/{id}:
+    get:
+      tags: [证书]
+      operationId: getCertificate
+      summary: 查询证书详情
+      parameters:
+        - $ref: '#/components/parameters/Actor'
+        - $ref: '#/components/parameters/CertificateID'
+      responses:
+        '200':
+          description: 有效证书的 revoked_at 为 null
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CertificateDetail' }
+              example:
+                id: 501
+                serial_number: E-000501
+                learner_name: Alex Lee
+                course_title: Safety 101
+                issued_at: '2026-01-10T13:30:00Z'
+                status: ACTIVE
+                revoked_at: null
+                timezone: Australia/Sydney
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/InvalidActor' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /certificates/bulk-issue:
+    post:
+      tags: [证书]
+      operationId: bulkIssueCertificates
+      summary: 为指定课程的全部符合条件的学员颁发证书
+      description: |
+        同步返回每条选课的结果，按选课 ID 升序。只有已完课且从未获证的学员可以获证。
+        每次实际颁发写一条审计。不同键并发提交也不能为同一选课重复发证。
+        同租户、同管理员、同键、同课程的请求等待或重放同一结果。同键更换课程返回 409。
+        幂等结果仅保留在本次服务进程内。重启后数据库仍防止重复颁发，但无法重放历史结果。
+      parameters:
+        - $ref: '#/components/parameters/Actor'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: 每次新操作生成一个键。重复点击、超时及网络重试沿用原键。
+          schema: { type: string, minLength: 1, maxLength: 128, pattern: '\S' }
+          example: 896371ec-c60c-4da2-a26d-b693126fe708
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [course_id]
+              properties:
+                course_id: { $ref: '#/components/schemas/ID' }
+            example: { course_id: 101 }
+      responses:
+        '200':
+          description: 首次为 East 的 Safety 101 颁发。新证书编号为示例值。单人失败计入 failed。
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkIssueResult' }
+              example:
+                course_id: 101
+                summary: { issued: 1, skipped: 3, failed: 0 }
+                results:
+                  - { learner_id: 11, outcome: issued, certificate_id: 604, serial_number: E-000604 }
+                  - { learner_id: 12, outcome: skipped, reason: INCOMPLETE }
+                  - { learner_id: 13, outcome: skipped, reason: ALREADY_CERTIFIED }
+                  - { learner_id: 14, outcome: skipped, reason: PREVIOUSLY_REVOKED }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/InvalidActor' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: 同一管理员的幂等键已用于不同请求，原操作和结果保持不变
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: { code: IDEMPOTENCY_CONFLICT, message: 该键已用于不同请求 } }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/DatabaseBusy' }
+  /certificates/{id}/revoke:
+    post:
+      tags: [证书]
+      operationId: revokeCertificate
+      summary: 撤销指定证书
+      description: |
+        无请求体。首次撤销写一条审计，重复撤销返回首次撤销的时间，不重复写审计。
+        撤销后不可恢复或重新颁发。客户端应在调用前二次确认。
+      parameters:
+        - $ref: '#/components/parameters/Actor'
+        - $ref: '#/components/parameters/CertificateID'
+      responses:
+        '200':
+          description: 返回撤销后的证书详情
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RevokedCertificate' }
+              example:
+                id: 501
+                serial_number: E-000501
+                learner_name: Alex Lee
+                course_title: Safety 101
+                issued_at: '2026-01-10T13:30:00Z'
+                status: REVOKED
+                revoked_at: '2026-12-14T03:00:00Z'
+                timezone: Australia/Sydney
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/InvalidActor' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/DatabaseBusy' }
+  /certificates/export:
+    get:
+      tags: [证书]
+      operationId: exportCertificates
+      summary: 导出本租户所有匹配证书的 CSV
+      description: |
+        复用列表过滤和排序，不分页。UTF-8 编码，包含表头，空结果仅输出表头。
+        issue_date 为租户当地日期 YYYY-MM-DD。流式输出，10 万行验收目标为 60 秒内完成且列表可用。
+      parameters:
+        - $ref: '#/components/parameters/Actor'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Order'
+      responses:
+        '200':
+          description: 示例为 Alice 搜索 Alex 的结果
+          headers:
+            Content-Disposition:
+              schema: { type: string }
+              example: 'attachment; filename="certificates.csv"'
+          content:
+            text/csv:
+              schema: { type: string }
+              example: |
+                learner_name,course_title,serial_number,issue_date
+                Alex Lee,Safety 101,E-000501,2026-01-11
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/InvalidActor' }
+        '500': { $ref: '#/components/responses/InternalError' }
+components:
+  parameters:
+    Actor:
+      name: X-Actor
+      in: header
+      required: true
+      description: 当前演示管理员邮箱，缺失或未知返回 401
+      schema: { type: string, format: email }
+      example: alice@east.test
+    CertificateID:
+      name: id
+      in: path
+      required: true
+      description: 证书数字 ID
+      schema: { $ref: '#/components/schemas/ID' }
+      example: 501
+    Search:
+      name: q
+      in: query
+      description: 按学员姓名或证书编号做字面子串匹配。忽略英文大小写及首尾空白。空串匹配全部。
+      schema: { type: string, default: '' }
+      example: Alex
+    Sort:
+      name: sort
+      in: query
+      description: issue_date 按租户当地日历日期排序。主排序值相同时按证书 ID 同向排序。
+      schema:
+        type: string
+        enum: [issue_date, learner_name, course_title, serial_number]
+        default: issue_date
+    Order:
+      name: order
+      in: query
+      schema: { type: string, enum: [asc, desc], default: desc }
+  schemas:
+    ID:
+      type: integer
+      format: int64
+      minimum: 1
+    Count:
+      type: integer
+      minimum: 0
+    UTC:
+      type: string
+      format: date-time
+      pattern: 'Z$'
+      example: '2026-01-10T13:30:00Z'
+    Timezone:
+      type: string
+      description: 租户的 IANA 时区名
+      example: Australia/Sydney
+    Actor:
+      type: object
+      required: [email, tenant_code, timezone]
+      properties:
+        email: { type: string, format: email }
+        tenant_code: { type: string }
+        timezone: { $ref: '#/components/schemas/Timezone' }
+    Course:
+      type: object
+      required: [id, title, completed_count, eligible_count]
+      properties:
+        id: { $ref: '#/components/schemas/ID' }
+        title: { type: string }
+        completed_count: { $ref: '#/components/schemas/Count' }
+        eligible_count: { $ref: '#/components/schemas/Count' }
+    Certificate:
+      type: object
+      required: [id, serial_number, learner_name, course_title, issued_at, status]
+      properties:
+        id: { $ref: '#/components/schemas/ID' }
+        serial_number: { type: string }
+        learner_name: { type: string }
+        course_title: { type: string }
+        issued_at: { $ref: '#/components/schemas/UTC' }
+        status: { type: string, enum: [ACTIVE, REVOKED] }
+    CertificatePage:
+      type: object
+      required: [timezone, items, page, page_size, total]
+      properties:
+        timezone: { $ref: '#/components/schemas/Timezone' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Certificate' }
+        page: { type: integer, minimum: 1 }
+        page_size: { type: integer, minimum: 1, maximum: 100 }
+        total: { $ref: '#/components/schemas/Count' }
+    CertificateDetail:
+      allOf:
+        - $ref: '#/components/schemas/Certificate'
+        - type: object
+          required: [timezone, revoked_at]
+          properties:
+            timezone: { $ref: '#/components/schemas/Timezone' }
+            revoked_at:
+              type: string
+              format: date-time
+              pattern: 'Z$'
+              nullable: true
+              description: 有效证书为 null，已撤销证书为首次撤销的 UTC 时间
+    RevokedCertificate:
+      allOf:
+        - $ref: '#/components/schemas/CertificateDetail'
+        - type: object
+          properties:
+            status: { type: string, enum: [REVOKED] }
+            revoked_at: { $ref: '#/components/schemas/UTC' }
+    BulkIssueResult:
+      type: object
+      required: [course_id, summary, results]
+      properties:
+        course_id: { $ref: '#/components/schemas/ID' }
+        summary:
+          type: object
+          description: 三项计数之和等于 results 长度
+          required: [issued, skipped, failed]
+          properties:
+            issued: { $ref: '#/components/schemas/Count' }
+            skipped: { $ref: '#/components/schemas/Count' }
+            failed: { $ref: '#/components/schemas/Count' }
+        results:
+          type: array
+          items:
+            oneOf:
+              - $ref: '#/components/schemas/Issued'
+              - $ref: '#/components/schemas/Skipped'
+              - $ref: '#/components/schemas/Failed'
+    Issued:
+      type: object
+      required: [learner_id, outcome, certificate_id, serial_number]
+      properties:
+        learner_id: { $ref: '#/components/schemas/ID' }
+        outcome: { type: string, enum: [issued] }
+        certificate_id: { $ref: '#/components/schemas/ID' }
+        serial_number: { type: string }
+    Skipped:
+      type: object
+      required: [learner_id, outcome, reason]
+      properties:
+        learner_id: { $ref: '#/components/schemas/ID' }
+        outcome: { type: string, enum: [skipped] }
+        reason: { type: string, enum: [INCOMPLETE, ALREADY_CERTIFIED, PREVIOUSLY_REVOKED] }
+    Failed:
+      type: object
+      required: [learner_id, outcome, reason]
+      properties:
+        learner_id: { $ref: '#/components/schemas/ID' }
+        outcome: { type: string, enum: [failed] }
+        reason: { type: string, minLength: 1, example: SERIAL_CONFLICT }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [INVALID_REQUEST, INVALID_ACTOR, NOT_FOUND, IDEMPOTENCY_CONFLICT, DATABASE_BUSY, INTERNAL_ERROR]
+            message: { type: string }
+  responses:
+    InvalidRequest:
+      description: 参数格式、范围、字段或幂等键不合法
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: { code: INVALID_REQUEST, message: 请求参数无效 } }
+    InvalidActor:
+      description: 管理员身份缺失或未知
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: { code: INVALID_ACTOR, message: 请指定有效的管理员 } }
+    NotFound:
+      description: 对不存在和跨租户资源返回相同响应
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: { code: NOT_FOUND, message: 资源不存在 } }
+    DatabaseBusy:
+      description: 写锁等待超时。批量颁发按原键重试。
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: { code: DATABASE_BUSY, message: 数据库繁忙，请稍后重试 } }
+    InternalError:
+      description: 未预期错误。响应不包含数据库详情。
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: { code: INTERNAL_ERROR, message: 服务内部错误 } }

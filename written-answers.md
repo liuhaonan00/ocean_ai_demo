@@ -9,3 +9,17 @@ To Fix this, we need mul:
 - If everything looks good, deploy a new build, deprecate the `display_name` in the service
 - If everything looks good, drop the `display_name` in DB
 
+2 Question 2
+The timeline is:
+- A read the cache. but missed
+- A read from DB, value is ACTIVE
+- B write the DB to REVOKED
+- B deletes Cache
+- A write the ACTIVE to CACHE
+  
+Shorter TTL cannot guarantee the value is always update
+
+To fix this, we should use optimistic lock
+- Add version column into DB
+- When A get's the certificate value, it iss the cache, then read `ACTIVE` and version from DB
+- B

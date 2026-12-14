@@ -1,0 +1,50 @@
+# GoLand HTTP Client 示例。后端实现后，修改 baseUrl 并逐条执行。
+# 下方两个 POST 接口会修改数据。请仅使用本地 demo.db 副本。
+@baseUrl = http://127.0.0.1:18086/api/v1
+@alice = alice@east.test
+@bob = bob@west.test
+@issueKey = 896371ec-c60c-4da2-a26d-b693126fe708
+
+### 列出管理员
+GET {{baseUrl}}/actors
+
+### East 课程 101 初始有 3 人完课、1 人可发证
+GET {{baseUrl}}/courses
+X-Actor: {{alice}}
+
+### East 搜索 Alex，返回证书 501
+GET {{baseUrl}}/certificates?q=Alex&page=1&page_size=20&sort=issue_date&order=desc
+X-Actor: {{alice}}
+
+### East 详情，悉尼当地时间 2026-01-11 00:30
+GET {{baseUrl}}/certificates/501
+X-Actor: {{alice}}
+
+### A1 Bob 无法访问 East 的证书，预期 404
+GET {{baseUrl}}/certificates/501
+X-Actor: {{bob}}
+
+### A5 West 搜索同名学员，珀斯当地日期为 2026-01-10
+GET {{baseUrl}}/certificates/export?q=Alex&sort=issue_date&order=desc
+X-Actor: {{bob}}
+Accept: text/csv
+
+### A2、A4 在初始副本首次执行应颁发 1 张、跳过 3 人。同键重试返回原结果。
+POST {{baseUrl}}/certificates/bulk-issue
+X-Actor: {{alice}}
+Idempotency-Key: {{issueKey}}
+Content-Type: application/json
+
+{"course_id":101}
+
+### A3 先执行上一个请求，同一进程内复用同键换课程，预期 409
+POST {{baseUrl}}/certificates/bulk-issue
+X-Actor: {{alice}}
+Idempotency-Key: {{issueKey}}
+Content-Type: application/json
+
+{"course_id":102}
+
+### A7 撤销 501，重复执行应得到相同首次撤销时间。撤销后不可重发。
+POST {{baseUrl}}/certificates/501/revoke
+X-Actor: {{alice}}
