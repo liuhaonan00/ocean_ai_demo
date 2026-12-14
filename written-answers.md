@@ -11,15 +11,20 @@ To Fix this, we need mul:
 
 2 Question 2
 The timeline is:
-- A read the cache. but missed
-- A read from DB, value is ACTIVE
-- B write the DB to REVOKED
+- A reads the cache. but missed
+- A reads from DB, value is ACTIVE
+- B writes the DB to REVOKED
 - B deletes Cache
-- A write the ACTIVE to CACHE
+- A writes the ACTIVE to CACHE
   
 Shorter TTL cannot guarantee the value is always update
 
 To fix this, we should use optimistic lock
 - Add version column into DB
-- When A get's the certificate value, it iss the cache, then read `ACTIVE` and version from DB
-- B
+- When A gets the certificate value, it iss the cache, then read `ACTIVE` and version from DB
+- B updates DB to `REVOKE`, and new version
+- B updates cache with `REVKOE` and new version
+- When A is trying to update cache, the lua script will check the current version is newer then existing version in Cache, and get rejected
+- Then A will retry the whole reading flow, read the cache again, and gets REVOKE states
+  
+
