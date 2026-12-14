@@ -1,1 +1,7 @@
 .idea/
+
+# Local SQLite database and sidecar files
+/demo.db
+/demo.db-journal
+/demo.db-wal
+/demo.db-shm
