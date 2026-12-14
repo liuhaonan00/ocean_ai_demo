@@ -1,4 +1,4 @@
-# GoLand HTTP Client 示例。后端实现后，修改 baseUrl 并逐条执行。
+# GoLand HTTP Client 示例。运行 make start 后逐条执行。若更换端口，请修改 baseUrl。
 # 下方两个 POST 接口会修改数据。请仅使用本地 demo.db 副本。
 @baseUrl = http://127.0.0.1:18086/api/v1
 @alice = alice@east.test
