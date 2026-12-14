@@ -18,6 +18,7 @@ import (
 )
 
 type outcome struct {
+	Name        string `json:"learner_name"`
 	Learner     int64  `json:"learner_id"`
 	Outcome     string `json:"outcome"`
 	Reason      string `json:"reason,omitempty"`
@@ -62,17 +63,18 @@ func (a *App) bulkIssue(c *gin.Context, who actor) (any, error) {
 }
 
 type enrollment struct {
-	id, learner int64
-	reason      string
+	id, learner  int64
+	name, reason string
 }
 
 func roster(ctx context.Context, tx *sql.Tx, tenant, courseID int64) ([]enrollment, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT e.id,e.learner_id,
+	rows, err := tx.QueryContext(ctx, `SELECT e.id,e.learner_id,l.name,
         CASE WHEN e.completed_at IS NULL THEN 'INCOMPLETE'
              WHEN c.status='REVOKED' THEN 'PREVIOUSLY_REVOKED'
              WHEN c.id IS NOT NULL THEN 'ALREADY_CERTIFIED'
              ELSE '' END
-        FROM enrollments e LEFT JOIN certificates c ON c.tenant_id=e.tenant_id AND c.enrollment_id=e.id
+        FROM enrollments e JOIN learners l ON l.tenant_id=e.tenant_id AND l.id=e.learner_id
+        LEFT JOIN certificates c ON c.tenant_id=e.tenant_id AND c.enrollment_id=e.id
         WHERE e.tenant_id=? AND e.course_id=? ORDER BY e.id`, tenant, courseID)
 	if err != nil {
 		return nil, err
@@ -81,7 +83,7 @@ func roster(ctx context.Context, tx *sql.Tx, tenant, courseID int64) ([]enrollme
 	var items []enrollment
 	for rows.Next() {
 		var item enrollment
-		if err = rows.Scan(&item.id, &item.learner, &item.reason); err != nil {
+		if err = rows.Scan(&item.id, &item.learner, &item.name, &item.reason); err != nil {
 			return nil, err
 		}
 		items = append(items, item)
@@ -114,7 +116,7 @@ func (a *App) issue(ctx context.Context, who actor, courseID int64) (*issueResul
 	result := &issueResult{Course: courseID, Results: make([]outcome, 0, len(items))}
 	stamp := time.Now().UTC().Format(time.RFC3339)
 	for _, item := range items {
-		x := outcome{Learner: item.learner, Outcome: "skipped", Reason: item.reason}
+		x := outcome{Name: item.name, Learner: item.learner, Outcome: "skipped", Reason: item.reason}
 		if item.reason == "" {
 			x, err = issueOne(ctx, tx, who, item, code, stamp)
 			if err != nil {
@@ -138,7 +140,7 @@ func (a *App) issue(ctx context.Context, who actor, courseID int64) (*issueResul
 }
 
 func issueOne(ctx context.Context, tx *sql.Tx, who actor, item enrollment, code, stamp string) (outcome, error) {
-	x := outcome{Learner: item.learner}
+	x := outcome{Name: item.name, Learner: item.learner}
 	serial := fmt.Sprintf("%.1s-%X", code, randBytes())
 	if _, err := tx.ExecContext(ctx, "SAVEPOINT learner"); err != nil {
 		return x, err
@@ -176,7 +178,7 @@ func randBytes() []byte {
 }
 
 func (a *App) revoke(c *gin.Context, who actor) (any, error) {
-	id, err := certificateID(c)
+	id, err := pathID(c)
 	if err != nil {
 		return nil, err
 	}

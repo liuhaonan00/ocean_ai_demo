@@ -5,3 +5,6 @@
 /demo.db-journal
 /demo.db-wal
 /demo.db-shm
+
+/frontend/node_modules/
+/frontend/dist/

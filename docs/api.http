@@ -48,3 +48,15 @@ Content-Type: application/json
 ### A7 撤销 501，重复执行应得到相同首次撤销时间。撤销后不可重发。
 POST {{baseUrl}}/certificates/501/revoke
 X-Actor: {{alice}}
+
+### Safety 101 未完课学生
+GET {{baseUrl}}/learners?course_id=101&status=INCOMPLETE&page=1&page_size=20
+X-Actor: {{alice}}
+
+### Jordan Chen 的全部选课
+GET {{baseUrl}}/learners/12/enrollments
+X-Actor: {{alice}}
+
+### 悉尼当地 1 月 8 日撤销的证书
+GET {{baseUrl}}/audit-logs?event=REVOKED&from=2026-01-08&to=2026-01-08
+X-Actor: {{alice}}

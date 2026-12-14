@@ -13,6 +13,8 @@ tags:
   - name: 演示
   - name: 课程
   - name: 证书
+  - name: 学生
+  - name: 审计
 paths:
   /actors:
     get:
@@ -48,8 +50,109 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/Course' }
               example:
-                - { id: 101, title: Safety 101, completed_count: 3, eligible_count: 1 }
-                - { id: 102, title: Data Privacy, completed_count: 2, eligible_count: 1 }
+                - { id: 101, title: Safety 101, enrolled_count: 4, completed_count: 3, eligible_count: 1 }
+                - { id: 102, title: Data Privacy, enrolled_count: 2, completed_count: 2, eligible_count: 1 }
+        '401': { $ref: '#/components/responses/InvalidActor' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /learners:
+    get:
+      tags: [学生]
+      operationId: listLearners
+      summary: 分页查询学生及租户汇总数据
+      description: 按学生 ID 升序，每人一行。课程过滤影响筛选范围，行内进度仍统计该生全部课程。
+      parameters:
+        - $ref: '#/components/parameters/Actor'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: q
+          in: query
+          description: 学生姓名子串
+          schema: { type: string }
+        - name: course_id
+          in: query
+          schema: { $ref: '#/components/schemas/ID' }
+        - name: status
+          in: query
+          description: 指定课程后按该课筛选，ALL 限已选该课。未指定时 ALL 返回所有学生，NOT_ENROLLED 表示没有选课。完课状态匹配任一相关选课。
+          schema: { type: string, enum: [ALL, NOT_ENROLLED, INCOMPLETE, COMPLETED], default: ALL }
+      responses:
+        '200':
+          description: 按学生分页，示例为未完课筛选
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LearnerPage' }
+              example:
+                page: 1
+                page_size: 20
+                total: 1
+                summary: { learners: 5, enrollments: 6, completed: 5 }
+                items:
+                  - { id: 12, name: Jordan Chen, courses: [Safety 101, Data Privacy], completed_count: 1 }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/InvalidActor' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /learners/{id}/enrollments:
+    get:
+      tags: [学生]
+      operationId: getLearnerEnrollments
+      summary: 查看学生的全部选课记录
+      parameters:
+        - $ref: '#/components/parameters/Actor'
+        - name: id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/ID' }
+      responses:
+        '200':
+          description: 个人选课与当前证书状态
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Enrollments' }
+              example:
+                learner_id: 13
+                learner_name: Alex Lee
+                timezone: Australia/Sydney
+                items:
+                  - { course_id: 101, course_title: Safety 101, completed_at: '2026-01-10T12:00:00Z', certificate_id: 501, serial_number: E-000501, certificate_status: ACTIVE }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/InvalidActor' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /audit-logs:
+    get:
+      tags: [审计]
+      operationId: listAuditLogs
+      summary: 分页查询证书审计日志
+      description: 按事件时间、事件 ID 倒序。起止日期均按租户当地日历解释，包含首尾两天。
+      parameters:
+        - $ref: '#/components/parameters/Actor'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: event
+          in: query
+          schema: { type: string, enum: [ISSUED, REVOKED] }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: 示例为 East 首次初始化后筛选撤销事件
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditPage' }
+              example:
+                page: 1
+                page_size: 20
+                total: 1
+                timezone: Australia/Sydney
+                items:
+                  - { id: 3, occurred_at: '2026-01-08T10:15:00Z', event: REVOKED, learner_name: Ivy Lin, course_title: Safety 101, certificate_id: 502, serial_number: E-000502, admin_email: alice@east.test }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
         '401': { $ref: '#/components/responses/InvalidActor' }
         '500': { $ref: '#/components/responses/InternalError' }
   /certificates:
@@ -156,10 +259,10 @@ paths:
                 course_id: 101
                 summary: { issued: 1, skipped: 3, failed: 0 }
                 results:
-                  - { learner_id: 11, outcome: issued, certificate_id: 604, serial_number: E-000604 }
-                  - { learner_id: 12, outcome: skipped, reason: INCOMPLETE }
-                  - { learner_id: 13, outcome: skipped, reason: ALREADY_CERTIFIED }
-                  - { learner_id: 14, outcome: skipped, reason: PREVIOUSLY_REVOKED }
+                  - { learner_id: 11, learner_name: Taylor Wu, outcome: issued, certificate_id: 604, serial_number: E-000604 }
+                  - { learner_id: 12, learner_name: Jordan Chen, outcome: skipped, reason: INCOMPLETE }
+                  - { learner_id: 13, learner_name: Alex Lee, outcome: skipped, reason: ALREADY_CERTIFIED }
+                  - { learner_id: 14, learner_name: Ivy Lin, outcome: skipped, reason: PREVIOUSLY_REVOKED }
         '400': { $ref: '#/components/responses/InvalidRequest' }
         '401': { $ref: '#/components/responses/InvalidActor' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -233,6 +336,14 @@ paths:
         '500': { $ref: '#/components/responses/InternalError' }
 components:
   parameters:
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    PageSize:
+      name: page_size
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
     Actor:
       name: X-Actor
       in: header
@@ -291,10 +402,11 @@ components:
         timezone: { $ref: '#/components/schemas/Timezone' }
     Course:
       type: object
-      required: [id, title, completed_count, eligible_count]
+      required: [id, title, enrolled_count, eligible_count]
       properties:
         id: { $ref: '#/components/schemas/ID' }
         title: { type: string }
+        enrolled_count: { $ref: '#/components/schemas/Count' }
         completed_count: { $ref: '#/components/schemas/Count' }
         eligible_count: { $ref: '#/components/schemas/Count' }
     Certificate:
@@ -307,6 +419,77 @@ components:
         course_title: { type: string }
         issued_at: { $ref: '#/components/schemas/UTC' }
         status: { type: string, enum: [ACTIVE, REVOKED] }
+    Pagination:
+      type: object
+      required: [page, page_size, total]
+      properties:
+        page: { type: integer, minimum: 1 }
+        page_size: { type: integer, minimum: 1, maximum: 100 }
+        total: { $ref: '#/components/schemas/Count' }
+    LearnerPage:
+      allOf:
+        - $ref: '#/components/schemas/Pagination'
+        - type: object
+          required: [items, summary]
+          properties:
+            summary:
+              type: object
+              description: 当前租户全量统计，独立于筛选
+              required: [learners, enrollments, completed]
+              properties:
+                learners: { $ref: '#/components/schemas/Count' }
+                enrollments: { $ref: '#/components/schemas/Count' }
+                completed: { $ref: '#/components/schemas/Count' }
+            items:
+              type: array
+              items:
+                type: object
+                required: [id, name, courses, completed_count]
+                properties:
+                  id: { $ref: '#/components/schemas/ID' }
+                  name: { type: string }
+                  courses: { type: array, items: { type: string } }
+                  completed_count: { $ref: '#/components/schemas/Count' }
+    Enrollments:
+      type: object
+      required: [learner_id, learner_name, timezone, items]
+      properties:
+        learner_id: { $ref: '#/components/schemas/ID' }
+        learner_name: { type: string }
+        timezone: { $ref: '#/components/schemas/Timezone' }
+        items:
+          type: array
+          items:
+            type: object
+            required: [course_id, course_title, completed_at, certificate_id, serial_number, certificate_status]
+            properties:
+              course_id: { $ref: '#/components/schemas/ID' }
+              course_title: { type: string }
+              completed_at: { type: string, format: date-time, nullable: true }
+              certificate_id: { type: integer, format: int64, nullable: true }
+              serial_number: { type: string, nullable: true }
+              certificate_status: { type: string, nullable: true, enum: [ACTIVE, REVOKED, null] }
+    AuditPage:
+      allOf:
+        - $ref: '#/components/schemas/Pagination'
+        - type: object
+          required: [items, timezone]
+          properties:
+            timezone: { $ref: '#/components/schemas/Timezone' }
+            items:
+              type: array
+              items:
+                type: object
+                required: [id, occurred_at, event, learner_name, course_title, certificate_id, serial_number, admin_email]
+                properties:
+                  id: { $ref: '#/components/schemas/ID' }
+                  occurred_at: { $ref: '#/components/schemas/UTC' }
+                  event: { type: string, enum: [ISSUED, REVOKED] }
+                  learner_name: { type: string }
+                  course_title: { type: string }
+                  certificate_id: { $ref: '#/components/schemas/ID' }
+                  serial_number: { type: string }
+                  admin_email: { type: string, format: email }
     CertificatePage:
       type: object
       required: [timezone, items, page, page_size, total]
@@ -360,23 +543,26 @@ components:
               - $ref: '#/components/schemas/Failed'
     Issued:
       type: object
-      required: [learner_id, outcome, certificate_id, serial_number]
+      required: [learner_id, learner_name, outcome, certificate_id, serial_number]
       properties:
+        learner_name: { type: string }
         learner_id: { $ref: '#/components/schemas/ID' }
         outcome: { type: string, enum: [issued] }
         certificate_id: { $ref: '#/components/schemas/ID' }
         serial_number: { type: string }
     Skipped:
       type: object
-      required: [learner_id, outcome, reason]
+      required: [learner_id, learner_name, outcome, reason]
       properties:
+        learner_name: { type: string }
         learner_id: { $ref: '#/components/schemas/ID' }
         outcome: { type: string, enum: [skipped] }
         reason: { type: string, enum: [INCOMPLETE, ALREADY_CERTIFIED, PREVIOUSLY_REVOKED] }
     Failed:
       type: object
-      required: [learner_id, outcome, reason]
+      required: [learner_id, learner_name, outcome, reason]
       properties:
+        learner_name: { type: string }
         learner_id: { $ref: '#/components/schemas/ID' }
         outcome: { type: string, enum: [failed] }
         reason: { type: string, minLength: 1, example: SERIAL_CONFLICT }

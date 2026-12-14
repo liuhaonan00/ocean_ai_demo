@@ -96,6 +96,9 @@ func (a *App) Router() *gin.Engine {
 	api := r.Group("/api/v1")
 	api.GET("/actors", a.actors)
 	api.GET("/courses", a.scoped(a.courses))
+	api.GET("/learners", a.scoped(a.learners))
+	api.GET("/learners/:id/enrollments", a.scoped(a.enrollments))
+	api.GET("/audit-logs", a.scoped(a.auditLogs))
 	certs := api.Group("/certificates")
 	certs.GET("", a.scoped(a.list))
 	certs.GET("/export", a.scoped(a.export))
@@ -106,7 +109,7 @@ func (a *App) Router() *gin.Engine {
 	return r
 }
 
-func certificateID(c *gin.Context) (int64, error) {
+func pathID(c *gin.Context) (int64, error) {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil || id < 1 {
 		return 0, invalid

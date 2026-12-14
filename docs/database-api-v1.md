@@ -112,14 +112,23 @@ CREATE TABLE audit_logs (
 | 方法 | 路径 | 成功结果 |
 | --- | --- | --- |
 | GET | /actors | 200，演示管理员列表，仅返回 email、tenant_code、timezone |
-| GET | /courses | 200，本租户课程列表，每项包含 id、title、completed_count、eligible_count |
+| GET | /learners | 200，去重分页的学生、全部已选课程名称及租户总计 |
+| GET | /learners/:id/enrollments | 200，学生各门课的完成时间和证书状态 |
+| GET | /courses | 200，本租户课程列表，每项包含 id、title、enrolled_count、completed_count、eligible_count |
+| GET | /audit-logs | 200，按操作时间及事件 ID 倒序返回本租户的审计记录 |
 | GET | /certificates | 200，证书分页列表 |
 | GET | /certificates/:id | 200，单张证书，另含 revoked_at，可为空 |
 | POST | /certificates/bulk-issue | 200，逐人结果，必须携带 Idempotency-Key |
 | POST | /certificates/:id/revoke | 200，撤销后的证书详情，重复调用返回现有状态 |
 | GET | /certificates/export | 200，按列表条件导出 CSV 文件 |
 
-演示身份选择不提供真实身份认证。GET /actors 是唯一允许列出两个租户演示身份的入口。课程 completed_count 包括已获证的完课者，eligible_count 仅统计完课且从未获证的学员。使用 NOT EXISTS 检查该租户该选课是否存在任意证书，不按状态过滤。提交时重新判断资格。
+演示身份选择不提供真实身份认证。GET /actors 是唯一允许列出两个租户演示身份的入口。课程 completed_count 包括已获证的完课者，eligible_count 仅统计完课且从未获证的学员。使用 LEFT JOIN 检查该租户该选课是否存在任意证书，不按状态过滤。提交时重新判断资格。
+
+### 学生和审计查询
+
+学生列表支持 q、course_id 和 status。选择课程时，ALL 查询已选该课的学生，NOT_ENROLLED 查询未选该课的学生。未指定课程时，ALL 查询所有学生，NOT_ENROLLED 查询没有选课的学生。COMPLETED 和 INCOMPLETE 分别匹配至少一条已完成或未完成的相关记录。同一学生可同时符合两种筛选。summary 始终为租户全量统计，total 为过滤后的学生数，列表进度为学生全部课程的进度。启动时在运行库为 enrollments(tenant_id, learner_id, course_id) 创建索引。
+
+审计查询支持 q（学生姓名或证书编号）、event（ISSUED 或 REVOKED）、from 和 to（当地日期，含首尾两天）。服务端将日期转换为 UTC 起点和结束日期次日零点，采用左闭右开范围。两个列表均支持 page 和 page_size。
 
 ### 列表和详情
 
@@ -174,10 +183,10 @@ Content-Type: application/json
   "course_id": 101,
   "summary": {"issued": 1, "skipped": 3, "failed": 0},
   "results": [
-    {"learner_id": 11, "outcome": "issued", "certificate_id": 604, "serial_number": "E-000604"},
-    {"learner_id": 12, "outcome": "skipped", "reason": "INCOMPLETE"},
-    {"learner_id": 13, "outcome": "skipped", "reason": "ALREADY_CERTIFIED"},
-    {"learner_id": 14, "outcome": "skipped", "reason": "PREVIOUSLY_REVOKED"}
+    {"learner_id": 11, "learner_name": "Taylor Wu", "outcome": "issued", "certificate_id": 604, "serial_number": "E-000604"},
+    {"learner_id": 12, "learner_name": "Jordan Chen", "outcome": "skipped", "reason": "INCOMPLETE"},
+    {"learner_id": 13, "learner_name": "Alex Lee", "outcome": "skipped", "reason": "ALREADY_CERTIFIED"},
+    {"learner_id": 14, "learner_name": "Ivy Lin", "outcome": "skipped", "reason": "PREVIOUSLY_REVOKED"}
   ]
 }
 ```
@@ -199,7 +208,7 @@ Content-Type: application/json
 2. 用互斥锁原子地查询或登记正在处理的请求。同键异课程立即返回 409。同键同课程等待完成信号或读取缓存。登记、查询后即释放互斥锁，等待和数据库操作均在锁外进行。等待方取消请求不取消首个任务。
 3. 首个请求在同一 SQLite 连接上开启 BEGIN IMMEDIATE，取得写锁后按租户确认课程归属并查询选课记录。跨租户或不存在的课程返回 404，回滚且不写入审计。
 4. 按选课 ID 处理。未完成返回 INCOMPLETE，已持证返回 ALREADY_CERTIFIED，已撤销返回 PREVIOUSLY_REVOKED，均为 skipped。仅为已完成且从未获证的学员插入证书并追加 ISSUED 审计。用 `ON CONFLICT(tenant_id, enrollment_id) DO NOTHING` 兜底，只为真正插入的证书写审计。序列号冲突需单独处理。
-5. 可隔离的单人错误通过 SAVEPOINT 回滚该人的写入，例如 `{"learner_id":14,"outcome":"failed","reason":"SERIAL_CONFLICT"}`。审计写入失败或未知数据库故障整批回滚。先构造响应再提交，只有提交成功才发布成功结果、唤醒等待者并返回 200。回滚时也要唤醒等待者，传递本次错误并释放键供重试。
+5. 可隔离的单人错误通过 SAVEPOINT 回滚该人的写入，例如 `{"learner_id":11,"learner_name":"Taylor Wu","outcome":"failed","reason":"SERIAL_CONFLICT"}`。审计写入失败或未知数据库故障整批回滚。先构造响应再提交，只有提交成功才发布成功结果、唤醒等待者并返回 200。回滚时也要唤醒等待者，传递本次错误并释放键供重试。
 6. 演示版在单次服务进程生命周期保留已完成响应，不设置自动过期。原键重放返回历史批次结果，证书当前状态以详情接口为准。
 
 **可靠性边界**：进程重启或提交后、写入内存前崩溃时，SQLite 仍能阻止重复发证和审计，但重试可能从 issued 变成 skipped，同键异课程也无法识别为 409。内存占用随批次数和响应大小增长。若要求跨重启或多实例保证相同响应，需将键、请求指纹和结果与证书放进同一 SQLite 事务，仍无需 Redis。

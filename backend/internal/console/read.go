@@ -44,13 +44,14 @@ func (a *App) actors(c *gin.Context) {
 type course struct {
 	ID        int64  `json:"id"`
 	Title     string `json:"title"`
+	Enrolled  int    `json:"enrolled_count"`
 	Completed int    `json:"completed_count"`
 	Eligible  int    `json:"eligible_count"`
 }
 
 func (a *App) courses(c *gin.Context, who actor) (any, error) {
 	rows, err := a.read.QueryContext(c.Request.Context(), `
-        SELECT s.id,s.title,count(e.completed_at),
+        SELECT s.id,s.title,count(e.id),count(e.completed_at),
                count(CASE WHEN e.completed_at IS NOT NULL AND c.id IS NULL THEN 1 END)
         FROM courses s
         LEFT JOIN enrollments e ON e.tenant_id=s.tenant_id AND e.course_id=s.id
@@ -63,7 +64,7 @@ func (a *App) courses(c *gin.Context, who actor) (any, error) {
 	items := []course{}
 	for rows.Next() {
 		var x course
-		if err = rows.Scan(&x.ID, &x.Title, &x.Completed, &x.Eligible); err != nil {
+		if err = rows.Scan(&x.ID, &x.Title, &x.Enrolled, &x.Completed, &x.Eligible); err != nil {
 			return nil, err
 		}
 		items = append(items, x)
@@ -106,7 +107,7 @@ func findDetail(ctx context.Context, q rowQuery, who actor, id int64) (detail, e
 }
 
 func (a *App) detail(c *gin.Context, who actor) (any, error) {
-	id, err := certificateID(c)
+	id, err := pathID(c)
 	if err != nil {
 		return nil, err
 	}
@@ -146,13 +147,9 @@ func (a *App) list(c *gin.Context, who actor) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	page, err := strconv.Atoi(c.DefaultQuery("page", "1"))
-	if err != nil || page < 1 {
-		return nil, invalid
-	}
-	size, err := strconv.Atoi(c.DefaultQuery("page_size", "20"))
-	if err != nil || size < 1 || size > 100 || page-1 > math.MaxInt/size {
-		return nil, invalid
+	page, size, err := pagination(c)
+	if err != nil {
+		return nil, err
 	}
 	ctx := c.Request.Context()
 	// Count and page must see the same snapshot even during issuance.
@@ -233,4 +230,16 @@ func (a *App) export(c *gin.Context, who actor) (any, error) {
 	}
 	w.Flush()
 	return nil, w.Error()
+}
+
+func pagination(c *gin.Context) (int, int, error) {
+	page, err := strconv.Atoi(c.DefaultQuery("page", "1"))
+	if err != nil || page < 1 {
+		return 0, 0, invalid
+	}
+	size, err := strconv.Atoi(c.DefaultQuery("page_size", "20"))
+	if err != nil || size < 1 || size > 100 || page-1 > math.MaxInt/size {
+		return 0, 0, invalid
+	}
+	return page, size, nil
 }

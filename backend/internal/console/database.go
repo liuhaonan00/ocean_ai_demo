@@ -76,6 +76,12 @@ func Open(path string) (*App, error) {
 		}
 		return nil, fmt.Errorf("unexpected journal mode %s", mode)
 	}
+	// Index the learner side of the enrollment join for paged rosters on large demo databases.
+	if _, err = w.Exec(`CREATE INDEX IF NOT EXISTS enrollments_by_learner
+		ON enrollments(tenant_id, learner_id, course_id)`); err != nil {
+		w.Close()
+		return nil, err
+	}
 	r, err := sql.Open("sqlite", dsn+"&_pragma=query_only(1)")
 	if err != nil {
 		w.Close()

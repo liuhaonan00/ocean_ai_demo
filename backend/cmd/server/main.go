@@ -26,12 +26,17 @@ func main() {
 		log.Fatalf("open %s: %v", path, err)
 	}
 	defer app.Close()
+	router := app.Router()
+	if root := os.Getenv("WEB_ROOT"); root != "" {
+		router.StaticFile("/", root+"/index.html")
+		router.Static("/assets", root+"/assets")
+	}
 	srv := &http.Server{
 		Addr:              net.JoinHostPort("127.0.0.1", port),
-		Handler:           app.Router(),
+		Handler:           router,
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
-	log.Printf("API http://%s/api/v1 (SQLite %s)", srv.Addr, path)
+	log.Printf("Ocean http://%s/ (SQLite %s)", srv.Addr, path)
 	log.Fatal(srv.ListenAndServe())
 }

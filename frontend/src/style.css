@@ -1,0 +1,217 @@
+:root {
+  font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --ink: #101d37;
+  --muted: #5b6983;
+  --line: #dfe5ef;
+  --blue: #135bf3;
+  --side: clamp(210px, 17.3vw, 264px);
+  --gutter: clamp(22px, 2.6vw, 46px);
+  color: var(--ink);
+  background: #f4f7fc;
+  font-variant-numeric: tabular-nums;
+}
+* { box-sizing: border-box }
+body, h1, h2, h3, p, dl, dd { margin: 0 }
+a { color: inherit; text-decoration: none }
+svg { flex-shrink: 0; vertical-align: middle }
+button, input, select, .button { font: inherit; color: inherit }
+button, select, .button { cursor: pointer }
+button, select, .button, .search, input[type=date] {
+  background: white; border: 1px solid #d3dce9; border-radius: 8px; min-height: 42px; padding: 8px 14px;
+}
+button, .button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-weight: 500;
+  white-space: nowrap; transition: background .15s, border-color .15s;
+}
+select { min-width: 130px; max-width: 100%; padding-right: 24px }
+button:hover:enabled, select:hover, .button:hover { border-color: #8eb3ff; background: #f4f8ff }
+button:disabled, select:disabled { opacity: .48; cursor: not-allowed }
+:focus-visible, .account:focus-within { outline: 3px solid #95baff; outline-offset: 2px }
+.primary { background: var(--blue); color: white; border-color: var(--blue) }
+.primary:hover:enabled { background: #084acc; border-color: #084acc }
+.outline { border-color: #89acff; color: var(--blue) }
+.danger { background: #cf2a37; border-color: #cf2a37; color: white }
+.danger:hover:enabled { background: #b3192b; border-color: #b3192b }
+.outline-danger { color: #c32435; border-color: #efabb3 }
+.outline-danger:hover:enabled { background: #fff2f4; border-color: #cd3144 }
+.link, .icon, .sort { border: 0; min-height: 30px; padding: 2px; background: transparent; gap: 4px }
+.link { color: var(--blue) }
+.link:hover:enabled, .sort:hover:enabled { color: #0045c4; background: transparent; text-decoration: underline }
+.icon { color: var(--muted); min-width: 32px }
+h1 { font-size: clamp(25px, 2.2vw, 34px); letter-spacing: -.04em; line-height: 1.3 }
+h2 { font-size: 22px; line-height: 1.4 }
+h3 { font-size: 18px }
+small, .muted, .hint, dt { color: var(--muted); font-size: 14px }
+small { display: block }
+b, strong { color: var(--ink); font-weight: 600 }
+code { font-size: 14px }
+[role=alert] { color: #b81e2f }
+aside { position: fixed; inset: 0 auto 0 0; z-index: 3; width: var(--side); background: white; border-right: 1px solid var(--line) }
+.brand, header, .account, .heading, .heading span, nav a, .person, .toolbar, .pager, .range, .actions,
+.progress, .spread, .metric, .search, .course-title, .course-search, .hint, .warning, .dialog-head, .dialog-actions {
+  display: flex; align-items: center; gap: 12px;
+}
+.brand { height: 84px; padding: 0 25px; font-weight: 750; font-size: 27px; letter-spacing: -.9px }
+nav { padding: 16px 14px; display: grid; gap: 7px }
+nav a { font-size: 16px; font-weight: 500; padding: 14px 18px; border-radius: 10px; gap: 14px }
+nav a:hover { background: #f5f8ff }
+nav .router-link-active { color: #1055e5; background: #e8f0ff; font-weight: 600 }
+.workspace { margin-left: var(--side) }
+header { height: 74px; background: white; border-bottom: 1px solid var(--line); padding: 0 var(--gutter); font-size: 17px }
+.account { position: relative; margin-left: auto; font-size: 15px; font-weight: 500; border-radius: 6px; gap: 10px }
+.account select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0 }
+.avatar, .tile { display: inline-grid; place-items: center; background: #e4eeff; color: #1459dc; flex-shrink: 0 }
+.avatar { width: 34px; height: 34px; border-radius: 50%; font-weight: 600; font-size: 14px }
+.tone2, .purple { color: #703ce0; background: #f0ebff }
+.tone3 { color: #1268ba; background: #e1f2ff }
+.tone4 { color: #ab610f; background: #fff1d9 }
+.tone0, .green { color: #06845a; background: #ddf8ef }
+main { max-width: 1510px; margin: auto; padding: 34px var(--gutter) 54px }
+.heading, .spread, .course-search, .dialog-head { justify-content: space-between }
+.heading { margin-bottom: 26px }
+.heading span { font-size: 14px; gap: 8px; color: #475672 }
+.card, dialog { background: white; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 2px 5px #19326205 }
+section.card { overflow: hidden }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 20px; margin-bottom: 24px }
+.metric { padding: 22px 24px; gap: 17px; color: #50607a }
+.tile { width: 52px; height: 52px; border-radius: 14px }
+.tile svg { width: 27px; height: 27px }
+.metric strong, .counts strong, .issue-counts strong { display: block; font-size: 30px; line-height: 1.15; margin-top: 5px }
+.toolbar { flex-wrap: wrap; padding: 21px 24px; gap: 14px }
+.search { width: min(330px,100%); color: var(--muted); gap: 10px; flex: 1 1 235px; max-width: 360px; min-width: 0 }
+.search:focus-within { border-color: #548cff; box-shadow: 0 0 0 3px #dbe9ff }
+.search input { color: var(--ink); border: 0; min-width: 0; outline: none; padding: 0; width: 100% }
+.search input::placeholder { color: #77859d }
+.actions { margin-left: auto; gap: 10px }
+.range { color: var(--muted); gap: 8px }
+.range input { color: var(--ink); min-width: 0; padding-inline: 9px }
+.scroll { overflow-x: auto }
+table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; font-size: 14px }
+th, td { padding: 18px 22px; border-bottom: 1px solid #e7ebf3 }
+th { padding-block: 12px; font-weight: 600; background: #f3f6fb; color: #46536d }
+td { color: #283750 }
+td:first-child, th:first-child { padding-left: 25px }
+td:last-child, th:last-child { padding-right: 25px }
+tbody tr:hover { background: #f9fbff }
+.sort { font-weight: inherit; padding: 0 }
+.sort svg { color: #8694ac }
+th[aria-sort=ascending] svg, th[aria-sort=descending] svg { color: var(--blue) }
+.tag, .pill { display: inline-flex; align-items: center; gap: 5px; border-radius: 7px; background: #f0f3f8; padding: 3px 10px; font-size: 13px; font-weight: 500 }
+.tag { margin: 3px 7px 3px 0 }
+.pill { border-radius: 18px; color: #57637b; white-space: nowrap }
+.good { color: #08754e; background: #e1f9ee }
+.bad, .warning { color: #bc2337; background: #fff0f1 }
+progress { appearance: none; display: block; border: 0; border-radius: 10px; overflow: hidden; height: 8px; background: #e6ecf5; width: 100%; accent-color: var(--blue) }
+progress::-webkit-progress-bar { background: #e6ecf5 }
+progress::-webkit-progress-value { background: var(--blue); border-radius: 10px }
+progress.full::-webkit-progress-value { background: #11b785 }
+.progress progress { width: 96px; height: 7px }
+.pager { padding: 17px 24px; gap: 8px; color: var(--muted); font-size: 14px }
+.pager > span:first-child { margin-right: auto }
+.pager button, .page-no { min-height: 32px; min-width: 32px; padding: 4px }
+.page-no { text-align: center; border-radius: 7px; background: var(--blue); color: white }
+.pager select { font-size: 13px; min-width: auto; min-height: 32px; padding: 4px 10px; margin-right: 6px }
+.course-search { margin-bottom: 24px; color: var(--muted) }
+.course-search .search { max-width: none }
+.courses { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(360px,100%),1fr)); gap: 24px }
+.course { padding: clamp(20px,2.2vw,32px) }
+.course-title { gap: 16px }
+.course-title h2 { margin-bottom: 2px; font-size: 24px }
+.counts { display: grid; grid-template-columns: repeat(3,1fr); text-align: center; margin: 30px 0; color: #53617b; font-size: 14px }
+.counts strong { margin-block: 0 4px; font-size: 25px }
+.counts div + div { border-left: 1px solid var(--line) }
+.course progress { margin: 10px 0 28px }
+.course-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding-top: 22px; border-top: 1px solid var(--line) }
+.hint, .warning { margin-top: 18px; gap: 8px }
+.notice { margin: 0 24px 16px; font-size: 14px }
+.empty { display: grid; justify-items: center; align-content: center; gap: 12px; min-height: 235px; color: var(--muted) }
+@keyframes spin { to { transform: rotate(360deg) } }
+.spin { animation: spin 1s linear infinite }
+dialog { width: min(500px,94vw); color: var(--ink); padding: 0; max-height: 88dvh; box-shadow: 0 16px 64px #14203b33 }
+dialog[open] { display: flex; flex-direction: column }
+dialog::backdrop { background: #0a173c65 }
+.dialog-head { padding: 22px 24px 12px }
+.dialog-content { padding: 10px 24px 24px; overflow: auto; overflow-wrap: anywhere }
+.dialog-actions { padding: 17px 24px; border-top: 1px solid var(--line); justify-content: flex-end }
+.field { display: grid; gap: 8px }
+.issue-counts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 18px }
+.issue-counts > div { padding: 15px; border: 1px solid var(--line); color: var(--muted); border-radius: 10px }
+.issue-counts strong { font-size: 22px }
+.issue-counts div:last-child strong { color: var(--blue) }
+.outcome, .enrollment { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px }
+.outcome { display: grid; grid-template-columns: 1fr auto 1.2fr; align-items: center; gap: 12px; font-size: 14px }
+.outcome > span:last-child { text-align: right }
+.enrollment p { margin-top: 6px; font-size: 14px; color: var(--muted) }
+.warning { padding: 12px; border-radius: 8px }
+dl { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 15px 32px }
+.mobile, .scrim { display: none }
+@media (max-width: 1060px) {
+  .metric { padding: 17px; gap: 12px }
+  .stats { gap: 12px }
+  th, td { padding-inline: 14px }
+  .toolbar { gap: 10px }
+}
+@media (max-width: 900px) {
+  aside { transform: translateX(-105%); visibility: hidden }
+  aside.expanded { transform: none; visibility: visible; width: 244px }
+  .scrim { display: block; position: fixed; inset: 0; z-index: 2; border-radius: 0; border: 0 }
+  .scrim, .scrim:hover:enabled { background: #16234066 }
+  .workspace { margin: 0 }
+  .mobile { display: inline-flex }
+  .brand button { margin-left: auto }
+  .search { max-width: none }
+}
+@media (max-width: 620px) {
+  :root { font-size: 14px; --gutter: 14px }
+  .app-title { display: none }
+  header { height: 60px }
+  .account { font-size: 14px; gap: 6px }
+  main { padding-top: 24px }
+  .heading { margin-bottom: 18px }
+  .heading span { font-size: 12px; gap: 5px }
+  .stats { gap: 8px; margin-bottom: 16px }
+  .metric { padding: 12px 4px; flex-direction: column; text-align: center; gap: 8px; font-size: 12px }
+  .metric strong { font-size: 21px }
+  .metric .tile { width: 32px; height: 32px; border-radius: 10px }
+  .metric svg { width: 18px; height: 18px }
+  .toolbar, .pager { padding: 14px; flex-wrap: wrap; gap: 8px }
+  .toolbar .search { flex-basis: 100% }
+  .toolbar select { min-width: 0; padding-inline: 7px; flex: 1 }
+  .actions { width: 100% }
+  .actions button { flex: 1 }
+  .range { width: 100%; order: 3 }
+  .range input { flex: 1 }
+  .pager, .pager select { font-size: 12px }
+  .pager select { padding-inline: 4px; margin: 0 }
+  .course-search { flex-wrap: wrap; margin-bottom: 16px }
+  .courses { gap: 16px }
+  .dialog-content, .dialog-head, .dialog-actions { padding-inline: 16px }
+  .outcome { grid-template-columns: 1fr auto; gap: 5px }
+  .outcome > span:last-child { grid-column: span 2; text-align: left }
+}
+
+/* Keep row actions visible on small screens. Only the certificate sort bar needs scrolling. */
+@media (max-width: 700px) {
+  table, tbody { display: block; width: 100% }
+  thead { display: none }
+  .certs thead { display: block; overflow-x: auto; background: #f3f6fb }
+  .certs th { font-size: 13px; padding: 5px 10px }
+  .certs th:nth-last-child(-n+2) { display: none }
+  tbody tr {
+    display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px;
+    padding: 16px; border-bottom: 1px solid var(--line);
+  }
+  tbody tr:first-child { border-top: 1px solid var(--line) }
+  tbody tr td, td:first-child, td:last-child {
+    border: none; padding: 0; white-space: normal; min-width: 0; overflow-wrap: anywhere;
+  }
+  .roster td:nth-child(2), .roster td:nth-child(3) { grid-column: span 2 }
+  .roster td:last-child, .certs td:nth-child(5), .events td:nth-child(2) { grid-area: 1/2; justify-self: end }
+  .certs td:nth-child(2), .certs td:nth-child(3), .events td:nth-child(4) { grid-column: span 2 }
+  .certs td:last-child { justify-self: end }
+  .events td:nth-child(3) { grid-area: 1/1 }
+  .events td:first-child { grid-area: 2/1/3/3; color: var(--muted) }
+  .events td:last-child { grid-column: span 2; color: var(--muted) }
+  .events td:last-child::before { content: "操作人　" }
+  .progress progress { width: min(76%,200px) }
+}
