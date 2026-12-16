@@ -109,6 +109,9 @@ func (a *App) issue(ctx context.Context, who actor, courseID int64) (*issueResul
 	if err != nil {
 		return nil, err
 	}
+	// Read eligibility after acquiring the writer slot. This holds it longer,
+	// but no other writer can change completion or certificate status between
+	// the check and issuance. Later completions need a new batch.
 	items, err := roster(ctx, tx, who.Tenant, courseID)
 	if err != nil {
 		return nil, err

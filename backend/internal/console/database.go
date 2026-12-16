@@ -62,7 +62,9 @@ func Open(path string) (*App, error) {
 	}
 	u := url.URL{Scheme: "file", Path: abs}
 	dsn := u.String() + "?mode=rw&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
-	// Serialize writers before checking eligibility. Never reserve a write lock for a list or export.
+	// BEGIN IMMEDIATE acquires SQLite's writer slot before the first query.
+	// The single write connection queues local writers in the pool. Lists
+	// and exports use the separate read pool and never request that slot.
 	w, err := sql.Open("sqlite", dsn+"&_txlock=immediate")
 	if err != nil {
 		return nil, err
